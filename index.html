@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack Tränare</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .cards-display {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        .cards-display p {
+            margin: 5px 0;
+            font-size: 1.1em;
+        }
+        .buttons button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #007bff;
+            color: white;
+            transition: background-color 0.3s ease;
+        }
+        .buttons button:hover {
+            background-color: #0056b3;
+        }
+        .buttons button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        #message {
+            margin-top: 20px;
+            font-weight: bold;
+            color: #dc3545;
+        }
+        #strategyTip {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #e9f7ef;
+            border-left: 5px solid #28a745;
+            color: #333;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Blackjack Tränare</h1>
+        <div class="cards-display">
+            <p>Dina kort: <span id="player-cards"></span> (Summa: <span id="player-score">0</span>)</p>
+            <p>Dealerns kort: <span id="dealer-cards"></span> (Summa: <span id="dealer-score">0</span>)</p>
+        </div>
+        <div class="buttons">
+            <button id="newGameBtn">Nytt Spel</button>
+            <button id="hitBtn" disabled>Ta Kort (Hit)</button>
+            <button id="standBtn" disabled>Stanna (Stand)</button>
+        </div>
+        <p id="message"></p>
+        <div id="strategyTip">
+            <h3>Strategitips:</h3>
+            <p id="tipText">Starta ett nytt spel för att få tips!</p>
+        </div>
+    </div>
+
+    <script>
+        const suits = ['Hj', 'Ru', 'Kl', 'Sp']; // Hjärter, Ruter, Klöver, Spader
+        const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+
+        let deck = [];
+        let playerCards = [];
+        let dealerCards = [];
+        let gameOver = true;
+
+        const playerCardsDiv = document.getElementById('player-cards');
+        const playerScoreDiv = document.getElementById('player-score');
+        const dealerCardsDiv = document.getElementById('dealer-cards');
+        const dealerScoreDiv = document.getElementById('dealer-score');
+        const messageDiv = document.getElementById('message');
+        const strategyTipDiv = document.getElementById('tipText');
+
+        const newGameBtn = document.getElementById('newGameBtn');
+        const hitBtn = document.getElementById('hitBtn');
+        const standBtn = document.getElementById('standBtn');
+
+        newGameBtn.addEventListener('click', startGame);
+        hitBtn.addEventListener('click', playerHit);
+        standBtn.addEventListener('click', playerStand);
+
+        function createDeck() {
+            deck = [];
+            for (let suit of suits) {
+                for (let rank of ranks) {
+                    deck.push({ rank, suit });
+                }
+            }
+            // Blanda kortleken
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function getCardValue(card) {
+            if (['J', 'Q', 'K'].includes(card.rank)) {
+                return 10;
+            }
+            if (card.rank === 'A') {
+                return 11; // Hanteras senare för att kunna vara 1 eller 11
+            }
+            return parseInt(card.rank);
+        }
+
+        function calculateScore(cards) {
+            let score = 0;
+            let numAces = 0;
+            for (let card of cards) {
+                score += getCardValue(card);
+                if (card.rank === 'A') {
+                    numAces++;
+                }
+            }
+            // Justera essvärde om summan överstiger 21
+            while (score > 21 && numAces > 0) {
+                score -= 10;
+                numAces--;
+            }
+            return score;
+        }
+
+        function displayCards() {
+            playerCardsDiv.textContent = playerCards.map(c => `${c.rank}${c.suit}`).join(', ');
+            playerScoreDiv.textContent = calculateScore(playerCards);
+
+            // Dealerns andra kort är dolt i början
+            if (!gameOver && dealerCards.length > 0) {
+                dealerCardsDiv.textContent = `${dealerCards[0].rank}${dealerCards[0].suit}, [Dolt Kort]`;
+                dealerScoreDiv.textContent = getCardValue(dealerCards[0]); // Visar bara det synliga kortets värde
+            } else {
+                dealerCardsDiv.textContent = dealerCards.map(c => `${c.rank}${c.suit}`).join(', ');
+                dealerScoreDiv.textContent = calculateScore(dealerCards);
+            }
+        }
+
+        function startGame() {
+            createDeck();
+            playerCards = [deck.pop(), deck.pop()];
+            dealerCards = [deck.pop(), deck.pop()];
+            gameOver = false;
+            messageDiv.textContent = '';
+
+            hitBtn.disabled = false;
+            standBtn.disabled = false;
+            newGameBtn.disabled = true;
+
+            displayCards();
+            updateStrategyTip();
+
+            if (calculateScore(playerCards) === 21) {
+                messageDiv.textContent = 'Blackjack! Du vinner!';
+                endGame();
+            }
+        }
+
+        function playerHit() {
+            playerCards.push(deck.pop());
+            displayCards();
+            updateStrategyTip();
+
+            if (calculateScore(playerCards) > 21) {
+                messageDiv.textContent = 'Du gick över 21! Dealern vinner.';
+                endGame();
+            }
+        }
+
+        function playerStand() {
+            hitBtn.disabled = true;
+            standBtn.disabled = true;
+
+            // Dealern drar kort tills summan är minst 17
+            while (calculateScore(dealerCards) < 17) {
+                dealerCards.push(deck.pop());
+            }
+            displayCards(); // Visa dealerns alla kort och slutresultat
+
+            let playerScore = calculateScore(playerCards);
+            let dealerScore = calculateScore(dealerCards);
+
+            if (dealerScore > 21) {
+                messageDiv.textContent = 'Dealern gick över 21! Du vinner!';
+            } else if (playerScore > dealerScore) {
+                messageDiv.textContent = 'Du har högre poäng! Du vinner!';
+            } else if (dealerScore > playerScore) {
+                messageDiv.textContent = 'Dealern har högre poäng! Dealern vinner.';
+            } else {
+                messageDiv.textContent = 'Det blev oavgjort!';
+            }
+            endGame();
+        }
+
+        function endGame() {
+            gameOver = true;
+            hitBtn.disabled = true;
+            standBtn.disabled = true;
+            newGameBtn.disabled = false;
+            updateStrategyTip(true); // Töm strategitipset vid slutet av spelet
+        }
+
+        function updateStrategyTip(clear = false) {
+            if (clear) {
+                strategyTipDiv.textContent = 'Starta ett nytt spel för att få tips!';
+                return;
+            }
+
+            const playerScore = calculateScore(playerCards);
+            const dealerUpCardValue = getCardValue(dealerCards[0]); // Dealerns synliga kort
+
+            let tip = '';
+
+            // Grundläggande strategi för Hard Totals (utan ess som 11)
+            if (!playerCards.some(c => c.rank === 'A' && getCardValue(c) === 11) || playerScore > 21) { // Förenklad check för "hard hand"
+                if (playerScore >= 17) {
+                    tip = 'Stanna alltid på 17 eller mer.';
+                } else if (playerScore >= 13 && playerScore <= 16) {
+                    if (dealerUpCardValue >= 2 && dealerUpCardValue <= 6) {
+                        tip = 'Stanna om dealern har 2-6. Hit om dealern har 7 eller mer.';
+                    } else {
+                        tip = 'Ta ett kort (Hit) om dealern har 7 eller mer.';
+                    }
+                } else if (playerScore === 12) {
+                    if (dealerUpCardValue >= 4 && dealerUpCardValue <= 6) {
+                        tip = 'Stanna om dealern har 4-6. Annars, ta ett kort (Hit).';
+                    } else {
+                        tip = 'Ta ett kort (Hit) om dealern har mindre än 4 eller mer än 6.';
+                    }
+                } else if (playerScore <= 11) {
+                    tip = 'Ta alltid ett kort (Hit) på 11 eller mindre (om du inte kan dubbla ner).'; // Förenklad, dubbling inte implementerad
+                }
+            } else {
+                // Förenklad strategi för Soft Totals (när ess räknas som 11)
+                if (playerScore >= 19) {
+                    tip = 'Stanna på Soft 19 eller mer.';
+                } else if (playerScore === 18) {
+                    if (dealerUpCardValue >= 2 && dealerUpCardValue <= 8) {
+                        tip = 'Stanna på Soft 18 om dealern har 2-8. Annars, ta ett kort (Hit).'; // Borde vara dubbla mot 2-6
+                    } else {
+                        tip = 'Ta ett kort (Hit) på Soft 18 om dealern har 9, 10 eller Ess.';
+                    }
+                } else if (playerScore <= 17) {
+                    tip = 'Ta alltid ett kort (Hit) på Soft 17 eller mindre (om du inte kan dubbla ner).';
+                }
+            }
+
+            strategyTipDiv.textContent = tip || 'Inga specifika tips just nu, följ grundläggande strategi.';
+        }
+
+        // Starta ett spel automatiskt vid laddning
+        startGame();
+    </script>
+</body>
+</html>
